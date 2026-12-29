@@ -110,6 +110,7 @@ export function handler(router: Router, publicDir: string) {
       res.writeHead(status, { "content-type": "application/json; charset=utf-8" });
       res.end(JSON.stringify(data));
     };
+    if (url.pathname === "/favicon.ico") return void res.writeHead(204).end();
     try {
       const found = router.match(req.method ?? "GET", url.pathname);
       if (!found) {

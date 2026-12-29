@@ -29,7 +29,8 @@ export function registerBookings(router: Router, db: Db) {
     return listBookings(db, businessId, from, to);
   });
 
-  router.post("/api/businesses/:businessId/quote", (ctx) => priceFor(db, requireTenant(db, ctx).businessId, ctx.body));
+  router.post("/api/businesses/:businessId/quote", (ctx) =>
+    priceFor(db, requireTenant(db, ctx).businessId, { hallId: ctx.body.hall_id, start: ctx.body.start, end: ctx.body.end }));
 
   // Admin books for a client by phone (walk-in, phone call). The client can then see it in their account.
   router.post("/api/businesses/:businessId/bookings", (ctx) => {
@@ -59,7 +60,8 @@ export function registerBookings(router: Router, db: Db) {
   // ---- Public booking page /b/<slug> ----
   router.get("/api/public/:slug", (ctx) => {
     const b = publicBusiness(db, ctx.params.slug);
-    return { slug: b.slug, name: b.name, today: nowLocal(b.timezone).slice(0, 10) };
+    const now = nowLocal(b.timezone);
+    return { slug: b.slug, name: b.name, today: now.slice(0, 10), now };
   });
 
   router.get("/api/public/:slug/availability", (ctx) => {
@@ -85,10 +87,11 @@ export function registerBookings(router: Router, db: Db) {
   // ---- Client's account: own bookings in every company ----
   router.get("/api/me/bookings", (ctx) => {
     const user = requireUser(db, ctx);
-    return all(db,
-      `SELECT b.id, b.start_at, b.end_at, b.status, b.price, h.name AS hall_name, z.name AS business_name, z.slug
+    const rows = all(db,
+      `SELECT b.id, b.start_at, b.end_at, b.status, b.price, h.name AS hall_name, z.name AS business_name, z.slug, z.timezone
        FROM bookings b JOIN halls h ON h.id = b.hall_id JOIN businesses z ON z.id = b.business_id
        WHERE b.client_id = ? ORDER BY b.start_at DESC`, user.id);
+    return rows.map(({ timezone, ...b }) => ({ ...b, can_cancel: b.status !== "cancelled" && b.start_at > nowLocal(timezone) }));
   });
 
   router.post("/api/me/bookings/:id/cancel", (ctx) => {

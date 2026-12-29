@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Аренда залов</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header class="top">
+    <span class="brand">Аренда залов</span>
+    <span class="spacer"></span>
+    <a href="/me" id="meLink" class="hidden">Мои брони</a>
+    <button class="link hidden" id="logout">Выйти</button>
+  </header>
+  <main class="narrow">
+    <section id="guest" class="card hidden">
+      <h1>Онлайн-бронирование залов</h1>
+      <p class="muted">Для студий и владельцев помещений: залы, расписание, тарифы, календарь и страница бронирования для клиентов.</p>
+      <button class="primary" id="login">Войти по номеру телефона</button>
+    </section>
+
+    <section id="owner" class="hidden">
+      <h1>Мои студии</h1>
+      <div id="list"></div>
+      <div class="card">
+        <h3>Новая студия</h3>
+        <form class="row" id="create">
+          <input name="name" placeholder="Например: Студия танцев Ипанема" required style="flex:1">
+          <button class="primary">Создать</button>
+        </form>
+        <p class="muted">После создания добавьте залы и часы работы, дальше можно принимать брони.</p>
+      </div>
+    </section>
+  </main>
+  <script type="module">
+    import { api, esc, currentUser, loginDialog, logout, toast, $ } from "/api.js";
+
+    async function show() {
+      const user = await currentUser();
+      $("#guest").classList.toggle("hidden", !!user);
+      $("#owner").classList.toggle("hidden", !user);
+      $("#meLink").classList.toggle("hidden", !user);
+      $("#logout").classList.toggle("hidden", !user);
+      if (!user) return;
+      const list = await api("GET", "/api/my/businesses");
+      $("#list").innerHTML = list.length ? list.map((b) => `
+        <div class="card row">
+          <div style="flex:1"><b>${esc(b.name)}</b><br><span class="muted">Ссылка для клиентов: <a href="/b/${esc(b.slug)}">/b/${esc(b.slug)}</a></span></div>
+          <a href="/admin?b=${esc(b.id)}"><button class="primary">Открыть</button></a>
+        </div>`).join("") : `<p class="muted">Пока нет студий. Создайте первую.</p>`;
+    }
+
+    $("#login").onclick = async () => { await loginDialog(); show(); };
+    $("#logout").onclick = logout;
+    $("#create").onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        const b = await api("POST", "/api/businesses", { name: e.target.name.value });
+        location.href = `/admin?b=${b.id}&tab=halls`;
+      } catch (err) { toast(err.message, "err"); }
+    };
+    show();
+  </script>
+</body>
+</html>

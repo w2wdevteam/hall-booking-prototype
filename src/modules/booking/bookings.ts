@@ -169,7 +169,7 @@ export function availability(db: Db, businessId: string, date: string, withClien
   const from = `${date}T00:00`;
   const to = fromMinutes(dayStart + 1440);
   const weekday = weekdayOf(dayStart);
-  const halls = all(db, "SELECT id, name, description, base_price_per_hour FROM halls WHERE business_id = ? AND active = 1 ORDER BY created_at, name", businessId);
+  const halls = all(db, "SELECT id, name, description, base_price_per_hour FROM halls WHERE business_id = ? AND active = 1 ORDER BY created_at, rowid", businessId);
   const bookings = listBookings(db, businessId, from, to).filter((b) => b.status !== "cancelled");
   return {
     date,

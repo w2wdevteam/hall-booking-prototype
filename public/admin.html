@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Студия: управление</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/" style="color:inherit;text-decoration:none">Аренда залов</a>
+    <b id="bizName"></b>
+    <span class="spacer"></span>
+    <span class="muted">Клиентам: <a id="publicLink" target="_blank"></a></span>
+    <button class="link" id="logout">Выйти</button>
+  </header>
+  <main>
+    <nav class="tabs">
+      <button data-tab="calendar">Календарь</button>
+      <button data-tab="halls">Залы и часы</button>
+      <button data-tab="tariffs">Тарифы</button>
+      <button data-tab="integrations">Интеграции</button>
+      <button data-tab="analytics">Аналитика</button>
+    </nav>
+    <section id="tab"></section>
+  </main>
+  <script type="module" src="/admin.js"></script>
+</body>
+</html>

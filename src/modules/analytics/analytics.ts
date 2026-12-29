@@ -9,7 +9,7 @@ export function hallStats(db: Db, businessId: string, from: string, to: string) 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) throw badRequest("from/to: YYYY-MM-DD");
   const start = toMinutes(`${from}T00:00`);
   const end = toMinutes(`${to}T00:00`) + 1440;
-  const halls = all(db, "SELECT id, name FROM halls WHERE business_id = ? ORDER BY created_at", businessId);
+  const halls = all(db, "SELECT id, name FROM halls WHERE business_id = ? ORDER BY created_at, rowid", businessId);
   return halls.map((h) => {
     const hours = all(db, "SELECT weekday, open_time, close_time FROM hall_hours WHERE hall_id = ?", h.id);
     let openMinutes = 0;

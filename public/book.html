@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Бронирование зала</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header class="top">
+    <span class="brand" id="name">…</span>
+    <span class="spacer"></span>
+    <a href="/me">Мои брони</a>
+  </header>
+  <main>
+    <p class="muted">Выберите день и нажмите на свободное время в нужном зале.</p>
+    <div class="daybar">
+      <button id="prev">←</button>
+      <span class="title" id="dayTitle"></span>
+      <button id="next">→</button>
+      <input type="date" id="date">
+    </div>
+    <div id="halls" class="row muted" style="margin-bottom:12px"></div>
+    <div id="cal"></div>
+  </main>
+  <script type="module">
+    import { api, esc, rub, hhmm, addDays, dayTitle, modal, toast, currentUser, loginDialog, $ } from "/api.js";
+    import { renderDay, durationsFrom, durationLabel } from "/calendar.js";
+
+    const slug = location.pathname.split("/").pop();
+    let info, date, day;
+
+    async function load() {
+      day = await api("GET", `/api/public/${slug}/availability?date=${date}`);
+      $("#dayTitle").textContent = dayTitle(date);
+      $("#date").value = date;
+      $("#prev").disabled = date <= info.today;
+      $("#halls").innerHTML = day.halls.map((h) => `<span><b>${esc(h.name)}</b> ${esc(h.description)}</span>`).join(" · ");
+      const nowMin = +info.now.slice(11, 13) * 60 + +info.now.slice(14, 16);
+      renderDay($("#cal"), day, {
+        onFree: book,
+        past: (m) => date === info.today && m < nowMin,
+      });
+    }
+
+    async function book(hall, start) {
+      const options = durationsFrom(day, hall, start);
+      const m = modal(`
+        <h3>${esc(hall.name)}, ${hhmm(start)}</h3>
+        <form class="stack">
+          <label>Продолжительность<select name="d">${options.map((d) => `<option value="${d}">${durationLabel(d)}</option>`).join("")}</select></label>
+          <div><div class="price" id="price">…</div><ul class="lines" id="lines"></ul></div>
+          <label>Комментарий<input name="comment" placeholder="Например: репетиция, 6 человек"></label>
+          <div class="row"><button class="primary">Забронировать</button><button type="button" data-close>Отмена</button></div>
+        </form>`);
+      const form = m.el.querySelector("form");
+      const times = () => ({ hall_id: hall.id, start: `${date}T${hhmm(start)}`, end: `${date}T${hhmm(start + +form.d.value)}` });
+      const reprice = async () => {
+        const q = await api("POST", `/api/public/${slug}/quote`, times());
+        m.el.querySelector("#price").textContent = rub(q.total);
+        m.el.querySelector("#lines").innerHTML = q.lines.map((l) => `<li>${l.from.slice(11)}–${l.to.slice(11)} ${esc(l.tariff)}: ${rub(l.amount)}</li>`).join("")
+          + (q.discount ? `<li>Скидка ${q.discountPercent}%: −${rub(q.discount)}</li>` : "");
+      };
+      form.d.onchange = reprice;
+      reprice();
+      const key = crypto.randomUUID(); // one key per dialog: a double click books once
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        if (!(await currentUser())) await loginDialog("Войдите, чтобы забронировать");
+        try {
+          await api("POST", `/api/public/${slug}/bookings`, { ...times(), comment: form.comment.value }, { "idempotency-key": key });
+          m.close();
+          toast("Готово! Бронь в разделе «Мои брони»");
+          load();
+        } catch (err) {
+          toast(err.message, "err");
+          if (err.code === "slot_taken") { m.close(); load(); }
+        }
+      };
+    }
+
+    $("#prev").onclick = () => { date = addDays(date, -1); load(); };
+    $("#next").onclick = () => { date = addDays(date, 1); load(); };
+    $("#date").onchange = (e) => { date = e.target.value < info.today ? info.today : e.target.value; load(); };
+
+    try {
+      info = await api("GET", `/api/public/${slug}`);
+      document.title = `${info.name}: бронирование`;
+      $("#name").textContent = info.name;
+      date = info.today;
+      load();
+    } catch (err) {
+      $("main").innerHTML = `<p>${esc(err.message)}</p>`;
+    }
+  </script>
+</body>
+</html>

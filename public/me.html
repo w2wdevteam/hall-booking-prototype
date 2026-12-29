@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Мои брони</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/" style="color:inherit;text-decoration:none">Аренда залов</a>
+    <span class="spacer"></span>
+    <button class="link" id="logout">Выйти</button>
+  </header>
+  <main class="narrow">
+    <h1>Мои брони</h1>
+    <p class="muted" id="who"></p>
+    <div id="list"></div>
+  </main>
+  <script type="module">
+    import { api, esc, rub, currentUser, loginDialog, logout, toast, $ } from "/api.js";
+
+    const STATUS = { confirmed: "Подтверждена", pending: "Ожидает", paid: "Оплачена", completed: "Завершена", cancelled: "Отменена" };
+    const fmt = (s) => new Date(s + ":00Z").toLocaleString("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+
+    async function load() {
+      let user = await currentUser();
+      if (!user) user = await loginDialog("Войдите, чтобы увидеть свои брони");
+      $("#who").textContent = `${user.name || ""} ${user.phone}`;
+      const list = await api("GET", "/api/me/bookings");
+      $("#list").innerHTML = list.length ? list.map((b) => `
+        <div class="card row">
+          <div style="flex:1">
+            <b>${esc(b.business_name)}</b>, ${esc(b.hall_name)}<br>
+            ${fmt(b.start_at)} – ${b.end_at.slice(11)} · ${rub(b.price)} <span class="pill ${b.status}">${STATUS[b.status]}</span>
+          </div>
+          <a href="/b/${esc(b.slug)}">Студия</a>
+          ${b.can_cancel ? `<button class="danger" data-cancel="${b.id}">Отменить</button>` : ""}
+        </div>`).join("") : `<p class="muted">Броней пока нет.</p>`;
+      document.querySelectorAll("[data-cancel]").forEach((btn) => btn.onclick = async () => {
+        if (!confirm("Отменить бронь?")) return;
+        try { await api("POST", `/api/me/bookings/${btn.dataset.cancel}/cancel`, {}); toast("Бронь отменена"); load(); }
+        catch (err) { toast(err.message, "err"); }
+      });
+    }
+    $("#logout").onclick = logout;
+    load();
+  </script>
+</body>
+</html>

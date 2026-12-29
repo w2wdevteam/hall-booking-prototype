@@ -76,6 +76,7 @@ export function createHall(db: Db, businessId: string, body: any) {
 }
 
 export function getHall(db: Db, businessId: string, hallId: string) {
+  if (typeof hallId !== "string" || !hallId) throw badRequest("Нужен hall_id");
   const hall = one(db, "SELECT * FROM halls WHERE id = ? AND business_id = ?", hallId, businessId);
   if (!hall) throw notFound("Зал не найден");
   hall.hours = all(db, "SELECT weekday, open_time, close_time FROM hall_hours WHERE hall_id = ? ORDER BY weekday, open_time", hallId);
@@ -83,7 +84,7 @@ export function getHall(db: Db, businessId: string, hallId: string) {
 }
 
 export function listHalls(db: Db, businessId: string, onlyActive = false) {
-  const rows = all(db, `SELECT id FROM halls WHERE business_id = ? ${onlyActive ? "AND active = 1" : ""} ORDER BY created_at, name`, businessId);
+  const rows = all(db, `SELECT id FROM halls WHERE business_id = ? ${onlyActive ? "AND active = 1" : ""} ORDER BY created_at, rowid`, businessId);
   return rows.map((r) => getHall(db, businessId, r.id));
 }
 
